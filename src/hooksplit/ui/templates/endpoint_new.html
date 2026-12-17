@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}New Endpoint — HookSplit{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Create Inbound Webhook Endpoint</h1>
+  <a href="/ui" class="btn">Back to Overview</a>
+</div>
+
+<section class="card">
+  <form method="post" action="/ui/endpoints">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="split-grid">
+      <div class="form-group">
+        <label class="form-label" for="slug">Endpoint Slug (URL path <code>/in/&lt;slug&gt;</code>)</label>
+        <input id="slug" name="slug" type="text" class="form-control" placeholder="stripe-prod" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="name">Display Name</label>
+        <input id="name" name="name" type="text" class="form-control" placeholder="Stripe Production">
+      </div>
+    </div>
+
+    <div class="split-grid">
+      <div class="form-group">
+        <label class="form-label" for="provider">Provider Adapter</label>
+        <select id="provider" name="provider" class="form-control">
+          {% for prov in providers %}
+          <option value="{{ prov }}">{{ prov }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="delivery_mode">Delivery Mode</label>
+        <select id="delivery_mode" name="delivery_mode" class="form-control">
+          <option value="">Provider Default (async_queue / Discord sync_passthrough)</option>
+          <option value="async_queue">async_queue</option>
+          <option value="sync_passthrough">sync_passthrough</option>
+          <option value="discord_auto_defer">discord_auto_defer</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="target_url">Production Target URL</label>
+      <input id="target_url" name="target_url" type="url" class="form-control" placeholder="https://api.example.com/webhooks/stripe" required>
+    </div>
+
+    <div class="split-grid">
+      <div class="form-group">
+        <label class="form-label" for="signing_secret">Signing Secret (Write-Only, Encrypted at Rest)</label>
+        <input id="signing_secret" name="signing_secret" type="password" class="form-control" autocomplete="new-password">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="verify_token">Verify Token (Meta WhatsApp / Telegram)</label>
+        <input id="verify_token" name="verify_token" type="password" class="form-control" autocomplete="new-password">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="public_key_hex">Ed25519 Public Key Hex (Discord 64-hex)</label>
+        <input id="public_key_hex" name="public_key_hex" type="text" class="form-control">
+      </div>
+    </div>
+
+    <label class="checkbox-row">
+      <input type="checkbox" name="reject_invalid_sig" value="true" checked>
+      <span>Reject webhooks failing cryptographic signature verification with HTTP 401</span>
+    </label>
+
+    <button type="submit" class="btn btn-primary">Create Endpoint</button>
+  </form>
+</section>
+{% endblock %}

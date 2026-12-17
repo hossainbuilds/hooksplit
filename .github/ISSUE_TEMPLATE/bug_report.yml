@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a verification, delivery, security-non-sensitive, or CLI defect in HookSplit.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security Note:** Do **not** open public issues for security vulnerabilities. Follow [`SECURITY.md`](../SECURITY.md) instead.
+  - type: input
+    id: version
+    attributes:
+      label: HookSplit & Python Version
+      placeholder: "hooksplit 0.1.0, Python 3.12.10, SQLite 3.49.1, Ubuntu 24.04 / Docker"
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Ingestion & Signature Verification
+        - Delivery Worker / Retries / Circuit Breaker
+        - WebSocket Tap (hooksplit tap)
+        - Fixture Simulator (hooksplit trigger)
+        - Web Inspector Dashboard (/ui)
+        - MCP Server (hooksplit mcp)
+        - SQLite Storage / Backup / Retention
+        - Docker / Packaging
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps
+      description: Redact all real signing secrets, tokens, and domains before posting.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+    validations:
+      required: true

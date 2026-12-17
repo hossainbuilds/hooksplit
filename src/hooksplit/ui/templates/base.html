@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"selfRequestsOnly":true}'>
+  <title>{% block title %}HookSplit Inspector{% endblock %}</title>
+  <link rel="stylesheet" href="/ui/static/app.css">
+  <script src="/ui/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="/ui" class="brand">HookSplit<span class="brand-sub">v{{ version }}</span></a>
+      {% if session %}
+      <a href="/ui" class="nav-link {% if nav == 'overview' %}nav-link-active{% endif %}">Endpoints</a>
+      <a href="/ui/events" class="nav-link {% if nav == 'events' %}nav-link-active{% endif %}">Events &amp; DLQ</a>
+      {% endif %}
+    </div>
+    <div class="topbar-right">
+      {% if session %}
+      <span class="badge">{{ session.role }} ({{ session.actor }})</span>
+      <form method="post" action="/ui/logout" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-sm">Sign Out</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="{% block main_class %}container{% endblock %}">
+    {% if flash_error %}
+    <div class="alert alert-error" role="alert">{{ flash_error }}</div>
+    {% endif %}
+    {% if flash_notice %}
+    <div class="alert alert-success" role="status">{{ flash_notice }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

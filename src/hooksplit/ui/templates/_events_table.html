@@ -1,0 +1,66 @@
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Event ID</th>
+        <th>Endpoint</th>
+        <th>Provider / Type</th>
+        <th>Signature</th>
+        <th>Status</th>
+        <th>Attempts</th>
+        <th>Size</th>
+        <th>Received (UTC)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if not events %}
+      <tr>
+        <td colspan="8" class="muted">No matching webhook events found.</td>
+      </tr>
+      {% else %}
+      {% for ev in events %}
+      <tr>
+        <td><a href="/ui/events/{{ ev.id }}"><code>{{ ev.id }}</code></a></td>
+        <td><code>{{ ev.endpoint_slug }}</code></td>
+        <td>
+          <span class="badge">{{ ev.provider }}</span>
+          {% if ev.provider_event_type %}
+          <div class="muted"><code>{{ ev.provider_event_type }}</code></div>
+          {% endif %}
+        </td>
+        <td>
+          {% if ev.signature_valid == 1 %}
+          <span class="badge badge-ok">valid</span>
+          {% elif ev.signature_valid == 0 %}
+          <span class="badge badge-err">invalid</span>
+          {% else %}
+          <span class="badge">n/a</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if ev.status == 'delivered' %}
+          <span class="badge badge-ok">delivered</span>
+          {% elif ev.status in ('dead_letter', 'failed_sync', 'rejected') %}
+          <span class="badge badge-err">{{ ev.status }}</span>
+          {% else %}
+          <span class="badge badge-warn">{{ ev.status }}</span>
+          {% endif %}
+        </td>
+        <td><code>{{ ev.attempt_count }}</code></td>
+        <td><code>{{ ev.body_size_bytes }} B</code></td>
+        <td><code>{{ ev.received_iso }}</code></td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+    </tbody>
+  </table>
+</div>
+
+{% if next_cursor %}
+<div class="pagination-row">
+  <a
+    href="/ui/events?endpoint_slug={{ filter_endpoint | urlencode }}&amp;status={{ filter_status | urlencode }}&amp;q={{ filter_q | urlencode }}&amp;cursor={{ next_cursor | urlencode }}"
+    class="btn"
+  >Next Page &rarr;</a>
+</div>
+{% endif %}

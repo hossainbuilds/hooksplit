@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sign In — HookSplit Inspector{% endblock %}
+{% block main_class %}container-narrow{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="page-title">Sign In to HookSplit</h1>
+  <p class="muted">Enter your configured Admin Password or an <code>hst_...</code> Admin / Operator API token.</p>
+
+  {% if not auth_configured %}
+  <div class="alert alert-error">
+    No admin password hash or bootstrap token is configured yet. Run
+    <code>hooksplit init-admin</code> or <code>hooksplit token create --name ui --role admin</code>.
+  </div>
+  {% endif %}
+
+  <form method="post" action="/ui/login">
+    <input type="hidden" name="next" value="{{ next_path }}">
+    <div class="form-group">
+      <label class="form-label" for="credential">Admin Password or Bearer Token</label>
+      <input
+        id="credential"
+        name="credential"
+        type="password"
+        class="form-control"
+        autocomplete="current-password"
+        required
+        autofocus
+      >
+    </div>
+    <button type="submit" class="btn btn-primary">Sign In</button>
+  </form>
+</section>
+{% endblock %}

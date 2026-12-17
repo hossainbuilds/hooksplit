@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Endpoints Overview — HookSplit{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Webhook Gateway Overview</h1>
+  {% if session.role == 'admin' %}
+  <a href="/ui/endpoints/new" class="btn btn-primary">+ New Endpoint</a>
+  {% endif %}
+</div>
+
+<section class="metrics-grid">
+  <div class="card">
+    <div class="metric-label">Configured Endpoints</div>
+    <div class="metric-value">{{ total_endpoints }}</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Queued / Retrying</div>
+    <div class="metric-value">{{ total_queued }}</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Dead-Letter Queue (DLQ)</div>
+    <div class="metric-value">{{ total_dlq }}</div>
+  </div>
+  <div class="card">
+    <div class="metric-label">Active Live Taps</div>
+    <div class="metric-value">{{ active_taps }}</div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="page-title">Inbound Webhook Endpoints</h2>
+  {% if not endpoints %}
+  <p class="muted">No endpoints configured yet.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Slug &amp; Path</th>
+          <th>Provider / Mode</th>
+          <th>Target URL</th>
+          <th>Secrets Masked</th>
+          <th>Circuit</th>
+          <th>Queue / DLQ</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in endpoints %}
+        <tr>
+          <td>
+            <strong><a href="/ui/events?endpoint_slug={{ item.slug }}">{{ item.slug }}</a></strong>
+            <div class="muted"><code>/in/{{ item.slug }}</code></div>
+            {% if not item.is_enabled %}
+            <span class="badge badge-warn">PAUSED</span>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge">{{ item.provider }}</span>
+            <div class="muted"><code>{{ item.delivery_mode }}</code></div>
+          </td>
+          <td><code>{{ item.target_url }}</code></td>
+          <td>
+            {% if item.secrets_configured %}
+              {% for slot in item.secrets_configured %}
+              <span class="badge badge-ok">{{ slot }}: [MASKED]</span>
+              {% endfor %}
+            {% else %}
+              <span class="muted">none</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if item.circuit_state == 'closed' %}
+              <span class="badge badge-ok">closed</span>
+            {% elif item.circuit_state == 'half_open' %}
+              <span class="badge badge-warn">half_open</span>
+            {% else %}
+              <span class="badge badge-err">open ({{ item.consecutive_failures }})</span>
+            {% endif %}
+          </td>
+          <td>
+            <span>Queued: <code>{{ item.queued_count }}</code></span><br>
+            {% if item.dead_letter_count > 0 %}
+            <a href="/ui/events?endpoint_slug={{ item.slug }}&amp;status=dead_letter" class="badge badge-err">
+              DLQ: {{ item.dead_letter_count }}
+            </a>
+            {% else %}
+            <span class="muted">DLQ: <code>0</code></span>
+            {% endif %}
+          </td>
+          <td>
+            {% if session.role == 'admin' %}
+            <form method="post" action="/ui/endpoints/{{ item.slug }}/toggle" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-sm">
+                {% if item.is_enabled %}Pause{% else %}Resume{% endif %}
+              </button>
+            </form>
+            {% if item.dead_letter_count > 0 %}
+            <form method="post" action="/ui/endpoints/{{ item.slug }}/replay-dlq" class="inline-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label class="checkbox-row">
+                <input type="checkbox" name="confirm_production" value="true" required>
+                <span>Confirm Prod</span>
+              </label>
+              <button type="submit" class="btn btn-sm btn-danger">Replay DLQ</button>
+            </form>
+            {% endif %}
+            {% else %}
+            <a href="/ui/events?endpoint_slug={{ item.slug }}" class="btn btn-sm">Inspect</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

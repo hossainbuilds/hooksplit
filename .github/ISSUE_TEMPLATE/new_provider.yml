@@ -1,0 +1,25 @@
+name: New Webhook Provider Adapter
+description: Propose a first-party webhook signature & handshake adapter for HookSplit.
+labels: ["enhancement", "provider"]
+body:
+  - type: input
+    id: provider_name
+    attributes:
+      label: Provider Name
+      placeholder: "e.g., Paddle, Linear, Twilio, Lemon Squeezy"
+    validations:
+      required: true
+  - type: input
+    id: docs_url
+    attributes:
+      label: Official Webhook Verification Documentation URL
+      placeholder: "https://developer.paddle.com/webhooks/signature-verification"
+    validations:
+      required: true
+  - type: textarea
+    id: protocol_details
+    attributes:
+      label: Cryptographic Scheme & Setup Handshake Requirements
+      description: Specify signature headers, digest encoding (Hex/Base64/Ed25519), timestamp replay window, and any GET/POST challenge handshakes.
+    validations:
+      required: true

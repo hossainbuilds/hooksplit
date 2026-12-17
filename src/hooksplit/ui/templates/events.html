@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Events &amp; FTS5 Search — HookSplit{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Webhook Events &amp; Full-Text Search</h1>
+  <span id="search-spinner" class="htmx-indicator">Searching...</span>
+</div>
+
+<section class="card">
+  <form
+    method="get"
+    action="/ui/events"
+    class="filter-bar"
+    hx-get="/ui/events"
+    hx-target="#events-results"
+    hx-push-url="true"
+    hx-indicator="#search-spinner"
+  >
+    <div>
+      <label class="form-label" for="q">Payload / Event ID Search (SQLite FTS5)</label>
+      <input
+        id="q"
+        name="q"
+        type="search"
+        class="form-control"
+        value="{{ filter_q }}"
+        placeholder="Search JSON text, order ID, provider event ID..."
+      >
+    </div>
+    <div>
+      <label class="form-label" for="endpoint_slug">Endpoint</label>
+      <select id="endpoint_slug" name="endpoint_slug" class="form-control">
+        <option value="">All Accessible Endpoints</option>
+        {% for ep in endpoints %}
+        <option value="{{ ep.slug }}" {% if filter_endpoint == ep.slug %}selected{% endif %}>{{ ep.slug }} ({{ ep.provider }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="status">Delivery Status</label>
+      <select id="status" name="status" class="form-control">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+        <option value="{{ st }}" {% if filter_status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" id="events-results">
+  {% include "_events_table.html" %}
+</section>
+{% endblock %}

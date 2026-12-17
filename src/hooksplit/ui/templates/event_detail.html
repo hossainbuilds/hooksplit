@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Event {{ event.id }} — HookSplit{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Event <code>{{ event.id }}</code></h1>
+    <span class="muted">Endpoint: <code>{{ endpoint.slug }}</code> ({{ event.provider }})</span>
+  </div>
+  <div>
+    <a href="/ui/events/{{ event.id }}/raw" class="btn">Download Raw Bytes</a>
+    <a href="/ui/events?endpoint_slug={{ endpoint.slug }}" class="btn">Back to Events</a>
+  </div>
+</div>
+
+<section class="card">
+  <div class="kv-grid">
+    <div>
+      <div class="kv-key">Status</div>
+      <div class="kv-val">
+        {% if event.status == 'delivered' %}
+        <span class="badge badge-ok">delivered</span>
+        {% elif event.status in ('dead_letter', 'failed_sync', 'rejected') %}
+        <span class="badge badge-err">{{ event.status }}</span>
+        {% else %}
+        <span class="badge badge-warn">{{ event.status }}</span>
+        {% endif %}
+      </div>
+    </div>
+    <div>
+      <div class="kv-key">Signature Verification</div>
+      <div class="kv-val">
+        {% if event.signature_valid == 1 %}
+        <span class="badge badge-ok">valid</span>
+        {% elif event.signature_valid == 0 %}
+        <span class="badge badge-err">invalid ({{ event.signature_error or 'failed' }})</span>
+        {% else %}
+        <span class="badge">not_applicable</span>
+        {% endif %}
+      </div>
+    </div>
+    <div>
+      <div class="kv-key">Provider Event ID</div>
+      <div class="kv-val">{{ event.provider_event_id or '—' }}</div>
+    </div>
+    <div>
+      <div class="kv-key">Provider Event Type</div>
+      <div class="kv-val">{{ event.provider_event_type or '—' }}</div>
+    </div>
+    <div>
+      <div class="kv-key">HTTP Method / Query</div>
+      <div class="kv-val">{{ event.http_method }}{% if event.query_string %}?{{ event.query_string }}{% endif %}</div>
+    </div>
+    <div>
+      <div class="kv-key">Payload Size / SHA-256</div>
+      <div class="kv-val">{{ event.body_size_bytes }} B &middot; {{ event.body_sha256[:16] }}...</div>
+    </div>
+    <div>
+      <div class="kv-key">Received (UTC)</div>
+      <div class="kv-val">{{ received_iso }}</div>
+    </div>
+    <div>
+      <div class="kv-key">Failure / DLQ Reason</div>
+      <div class="kv-val">{{ event.dead_letter_reason or event.last_error or '—' }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="split-grid">
+  <div class="card">
+    <h2 class="page-title">Safe Localhost Sandbox Replay</h2>
+    <p class="muted">Replays exact raw bytes to a loopback URL without modifying production delivery state.</p>
+    <form method="post" action="/ui/events/{{ event.id }}/replay">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="destination" value="custom_local">
+      <div class="form-group">
+        <label class="form-label" for="custom_url">Localhost Target URL</label>
+        <input
+          id="custom_url"
+          name="custom_url"
+          type="url"
+          class="form-control"
+          placeholder="http://127.0.0.1:8000/webhook"
+          required
+        >
+      </div>
+      <button type="submit" class="btn btn-primary">Replay to Localhost</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 class="page-title">Guarded Production Replay</h2>
+    <div class="danger-box">
+      <p class="muted">
+        Production Target: <code>{{ endpoint.target_url }}</code><br>
+        Replaying to production may trigger real downstream side effects if the receiver is not idempotent.
+      </p>
+      <form method="post" action="/ui/events/{{ event.id }}/replay">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="destination" value="production">
+        <label class="checkbox-row">
+          <input type="checkbox" name="confirm_production" value="true" required>
+          <span>I confirm replaying this event to the live production target URL</span>
+        </label>
+        <button type="submit" class="btn btn-danger">Replay to Production</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="split-grid">
+  <div class="card">
+    <h2 class="page-title">Inbound HTTP Headers (Redacted)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Header</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h_name, h_val in event.headers %}
+          <tr>
+            <td><code>{{ h_name }}</code></td>
+            <td><code>{{ h_val }}</code></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="page-title">Payload Body {% if is_binary %}(Binary Hex Preview){% else %}(Redacted UTF-8){% endif %}</h2>
+    <pre class="code-block"><code>{{ payload_display }}</code></pre>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="page-title">Delivery Attempts Timeline ({{ attempts | length }})</h2>
+  {% if not attempts %}
+  <p class="muted">No delivery attempts recorded yet.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Kind</th>
+          <th>Destination</th>
+          <th>Outcome</th>
+          <th>HTTP Status</th>
+          <th>Latency</th>
+          <th>Response / Error Excerpt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for att in attempts %}
+        <tr>
+          <td><code>{{ att.attempt_number }}</code></td>
+          <td><span class="badge">{{ att.attempt_kind }}</span></td>
+          <td><code>{{ att.destination_url }}</code></td>
+          <td>
+            {% if att.outcome == 'success' %}
+            <span class="badge badge-ok">success</span>
+            {% else %}
+            <span class="badge badge-err">{{ att.outcome }}</span>
+            {% endif %}
+          </td>
+          <td><code>{{ att.response_status if att.response_status is not none else '—' }}</code></td>
+          <td><code>{{ att.duration_ms }} ms</code></td>
+          <td>
+            {% if att.error_detail %}
+            <div class="muted">{{ att.error_detail }}</div>
+            {% endif %}
+            {% if att.response_preview %}
+            <pre class="code-block"><code>{{ att.response_preview }}</code></pre>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
