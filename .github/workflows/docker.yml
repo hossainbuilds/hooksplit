@@ -35,7 +35,7 @@ jobs:
 
       - name: Container /readyz smoke test
         run: |
-          CREDS=$(docker run --rm hooksplit:smoke init-admin --password-stdin <<< "smoke-test-pass-123")
+          CREDS=$(docker run --rm -i hooksplit:smoke init-admin --password-stdin <<< "smoke-test-pass-123")
           SEC_KEY=$(echo "$CREDS" | grep '^HOOKSPLIT_SECRET_KEY=' | cut -d= -f2-)
           ADM_TOK=$(echo "$CREDS" | grep '^HOOKSPLIT_ADMIN_TOKEN=' | cut -d= -f2-)
           docker run -d --name hs-smoke -p 127.0.0.1:8787:8787 \
