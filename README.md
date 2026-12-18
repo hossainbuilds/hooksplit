@@ -3,6 +3,9 @@
 **Self-hosted inbound webhook gateway backed by embedded SQLite WAL.**  
 Receive, cryptographically verify on raw bytes, durably persist before returning `2xx`, retry with exponential backoff + circuit breaking + dead-letter queue, inspect via a self-hosted Web UI or MCP server, and mirror live webhooks to `localhost` without changing provider callback URLs.
 
+[![PyPI version](https://img.shields.io/pypi/v/hooksplit.svg)](https://pypi.org/project/hooksplit/)
+[![CI](https://github.com/hossainbuilds/hooksplit/actions/workflows/ci.yml/badge.svg)](https://github.com/hossainbuilds/hooksplit/actions/workflows/ci.yml)
+[![Docker Image](https://github.com/hossainbuilds/hooksplit/actions/workflows/docker.yml/badge.svg)](https://github.com/hossainbuilds/hooksplit/actions/workflows/docker.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](./pyproject.toml)
 
@@ -102,8 +105,8 @@ hooksplit trigger stripe:payment_intent.succeeded \
 Mirror live events from a remote HookSplit gateway to your laptop over an authenticated outbound WebSocket (`WSS`)—zero inbound firewall ports, zero `ngrok`, zero risk to production state (`localhost` `500` errors never affect production retries):
 
 ```bash
-# Mint a least-privilege tap token scoped exclusively to one endpoint
-hooksplit token create --name laptop-tap --role tap --endpoints ep_...
+# Mint a least-privilege tap token scoped exclusively to one endpoint (by slug or ID)
+hooksplit token create --name laptop-tap --role tap --endpoints stripe-main
 
 # Stream matching live webhooks to your local dev server
 export HOOKSPLIT_TOKEN="hst_..."
@@ -125,6 +128,15 @@ Navigate to `http://127.0.0.1:8787/ui` (or `https://hooks.yourdomain.com/ui`):
 - **Full-Text Payload Search:** Instant SQLite `FTS5` search across JSON bodies, order IDs, and provider event IDs.
 - **Masked Secrets & Redaction:** Signing secrets are write-only and encrypted at rest; `Authorization`, `Cookie`, `X-Api-Key`, `X-Telegram-Bot-Api-Secret-Token`, and custom `redact_json_paths` are scrubbed automatically.
 - **Guarded Replay:** Replay failed events to `http://127.0.0.1:PORT` for safe reproduction, or replay to production behind an explicit confirmation interlock.
+
+### Endpoints Overview & Circuit Breaker Status
+![HookSplit Endpoints Overview](./docs/screenshots/ui-overview.png)
+
+### Live Events & SQLite FTS5 Search
+![HookSplit Events & FTS5 Search](./docs/screenshots/ui-events.png)
+
+### Event Detail Inspector, Delivery Timeline & Guarded Replay
+![HookSplit Event Detail & Replay](./docs/screenshots/ui-event-detail.png)
 
 ---
 

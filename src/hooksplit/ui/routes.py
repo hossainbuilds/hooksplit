@@ -118,7 +118,8 @@ def apply_ui_security_headers(response: Response, *, cacheable_static: bool = Fa
     response.headers["Content-Security-Policy"] = UI_CSP_POLICY
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    # 'same-origin' blocks cross-origin referrer leaks while preserving same-origin POST Origin.
+    response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Cache-Control"] = "public, max-age=3600" if cacheable_static else "no-store"
     return response
 
