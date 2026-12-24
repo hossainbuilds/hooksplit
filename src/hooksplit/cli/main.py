@@ -7,9 +7,11 @@ import asyncio
 import getpass
 import json
 import os
+import re
 import sys
 import time
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, TextIO, cast
 from urllib.parse import urlencode
@@ -225,6 +227,13 @@ def _build_parser() -> argparse.ArgumentParser:
     ev_list.add_argument("--endpoint", default=None, help="Filter by endpoint slug.")
     ev_list.add_argument("--status", default=None, help="Filter by event status.")
     ev_list.add_argument("--search", default=None, help="Full-text search query (FTS5).")
+    for flag, direction in (("--since", "after"), ("--until", "before")):
+        ev_list.add_argument(
+            flag,
+            metavar="TIME",
+            help=f"Received at or {direction} a UTC timestamp (2026-12-01T00:00:00Z) "
+            "or a duration ago (30s, 15m, 1h, 7d).",
+        )
     ev_list.add_argument("--limit", type=int, default=25, help="Max results (1..100).")
     _add_target_and_db_args(ev_list)
 
@@ -752,8 +761,34 @@ def _cmd_token(args: argparse.Namespace, *, stdout: TextIO) -> int:
     return 1
 
 
+def _parse_event_time(value: str | None, *, now: datetime) -> int | None:
+    if value is None:
+        return None
+    try:
+        duration = re.fullmatch(r"([0-9]+)([smhd])", value)
+        if duration:
+            seconds = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+            instant = now - timedelta(seconds=int(duration[1]) * seconds[duration[2]])
+        else:
+            instant = datetime.fromisoformat(value)
+            if "T" not in value or instant.tzinfo != UTC:
+                raise ValueError
+    except (ValueError, OverflowError) as exc:
+        raise HookSplitError(
+            "Expected an ISO-8601 UTC timestamp (2026-12-01T00:00:00Z) "
+            "or a duration (30s, 15m, 1h, 7d)"
+        ) from exc
+    return (instant - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
+
+
 def _cmd_events(args: argparse.Namespace, *, stdout: TextIO) -> int:
     sub = str(args.ev_command)
+    if sub == "list":
+        now = datetime.now(UTC)
+        since_ms = _parse_event_time(args.since, now=now)
+        until_ms = _parse_event_time(args.until, now=now)
+        if since_ms is not None and until_ms is not None and since_ms > until_ms:
+            raise HookSplitError("--since must not be later than --until")
     if args.server:
         headers = _remote_headers(args)
         if sub == "list":
@@ -764,6 +799,10 @@ def _cmd_events(args: argparse.Namespace, *, stdout: TextIO) -> int:
                 params["status"] = args.status
             if args.search:
                 params["q"] = args.search
+            if since_ms is not None:
+                params["since_ms"] = since_ms
+            if until_ms is not None:
+                params["until_ms"] = until_ms
             qs = urlencode(params)
             data = _remote_request("GET", args.server, f"/api/v1/events?{qs}", headers=headers)
             for ev in data.get("events", []):
@@ -808,6 +847,8 @@ def _cmd_events(args: argparse.Namespace, *, stdout: TextIO) -> int:
                 endpoint_id=ep_id,
                 status=cast(EventStatus, args.status) if args.status else None,
                 fts_query=args.search,
+                since_ms=since_ms,
+                until_ms=until_ms,
                 limit=args.limit,
             )
             for ev in rows:
