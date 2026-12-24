@@ -170,7 +170,7 @@ hooksplit init-admin                     # Interactive prompt generating Argon2i
 hooksplit endpoint create --slug <slug> --provider <p> --target <url> [--delivery-mode async_queue]
 hooksplit endpoint list [--server <url>]
 hooksplit endpoint pause <slug> | resume <slug> | delete <slug>
-hooksplit events list [--endpoint <slug>] [--status dead_letter] [--search <fts_query>] [--limit 25]
+hooksplit events list [--endpoint <slug>] [--status dead_letter] [--search <fts_query>] [--since <time>] [--until <time>] [--limit 25]
 hooksplit events inspect <event_id> [--raw]
 hooksplit replay <event_id> --to-local http://127.0.0.1:8000/webhook
 hooksplit replay <event_id> --to-production --confirm-production
@@ -181,6 +181,11 @@ hooksplit token revoke <token_id>
 hooksplit db migrate | backup <dest_file.db> | prune [--dry-run]
 hooksplit mcp [--server http://127.0.0.1:8787]
 ```
+
+`events list` filters by receipt time, including both bounds, with `--db` or `--server`.
+Use an ISO-8601 UTC timestamp (`2026-12-01T00:00:00Z`) or an integer number of seconds,
+minutes, hours or days ago (`30s`, `15m`, `24h`, `7d`). For example, `--since 7d --until 1h`
+selects events received between seven days ago and one hour ago.
 
 ---
 
