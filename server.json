@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.hossainbuilds/hooksplit",
+  "title": "HookSplit",
+  "description": "Self-hosted inbound webhook gateway backed by SQLite WAL with redacted failure inspection and localhost-locked replay via MCP.",
+  "repository": {
+    "url": "https://github.com/hossainbuilds/hooksplit",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "hooksplit",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

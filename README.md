@@ -1,5 +1,7 @@
 # HookSplit
 
+<!-- mcp-name: io.github.hossainbuilds/hooksplit -->
+
 **Self-hosted inbound webhook gateway backed by embedded SQLite WAL.**  
 Receive, cryptographically verify on raw bytes, durably persist before returning `2xx`, retry with exponential backoff + circuit breaking + dead-letter queue, inspect via a self-hosted Web UI or MCP server, and mirror live webhooks to `localhost` without changing provider callback URLs.
 
@@ -18,6 +20,19 @@ Third-party webhook integrations fail in three predictable ways:
 1. **Single-URL Lock-In:** Meta WhatsApp Cloud API, Telegram Bot API, and Discord Interactions bind to **one** callback URL. Pointing that URL at `ngrok` breaks production; leaving it on production blinds `localhost` debugging. `hooksplit tap` mirrors filtered live webhooks over an authenticated outbound WebSocket to `http://127.0.0.1:PORT` while production keeps running untouched.
 2. **Silent Event Loss During Deploys & Outages:** When your app restarts or throws a transient `502`/`500`, fire-and-forget webhooks vanish or retry unpredictably. HookSplit verifies signatures on unmodified raw bytes, `fsync`s the event to SQLite (`WAL` mode + `FTS5`) **before** acknowledging `200 OK`, and forwards asynchronously with jittered exponential backoff, `Retry-After` handling, circuit breaking, and guarded Dead-Letter Queue (DLQ) replay.
 3. **Heavy Infrastructure Overhead in Existing Gateways:** Open-source webhook gateways typically require PostgreSQL + Redis + separate worker fleets consuming `1–2 GB` of idle RAM, or carry source-available licensing restrictions. HookSplit runs as **one Python process / one ~55 MiB container** with **one SQLite file** under the **MIT License**.
+
+---
+
+## HookSplit vs. ngrok / webhook.site / Hookdeck
+
+| Capability | **HookSplit (MIT)** | **ngrok** | **webhook.site** | **Hookdeck** |
+|---|---|---|---|---|
+| Self-hosted, single container (`~55 MiB` RAM) | Yes (SQLite WAL) | Tunnel agent only | Paid enterprise | Cloud SaaS |
+| Keep production live while mirroring to `localhost` | Yes (`hooksplit tap`) | Replaces callback URL | Manual forward | Paid plan |
+| Raw-byte signature verify (8 providers) | Built-in | No | No | Yes |
+| Durable queue, retries, circuit breaker & DLQ | Built-in | No | No | Yes |
+| Offline signed webhook simulator (`trigger`) | Built-in (22 fixtures) | No | No | No |
+| Localhost-locked MCP server for AI debugging | Built-in (`hooksplit mcp`) | No | No | No |
 
 ---
 
@@ -53,15 +68,28 @@ flowchart LR
 
 ---
 
-## 60-Second Quickstart
+## 30-Second Quickstart
 
-### 1. Install
+### Option A: Python (`pip`)
 
 ```bash
 pip install hooksplit
-# Optional: include Model Context Protocol (MCP) server support for Claude Code / Cursor / Gemini
+# Optional: include Model Context Protocol (MCP) server support for Claude Desktop / Cursor / Codex
 pip install "hooksplit[mcp]"
 ```
+
+### Option B: Docker (`ghcr.io`)
+
+```bash
+docker run -d --name hooksplit \
+  -p 127.0.0.1:8787:8787 \
+  -v hooksplit_data:/data \
+  -e HOOKSPLIT_SECRET_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" \
+  -e HOOKSPLIT_ADMIN_TOKEN="hst_replace_with_32_char_random_token" \
+  ghcr.io/hossainbuilds/hooksplit:0.1.0
+```
+
+> See [`demo.tape`](./demo.tape) for a reproducible 15-second end-to-end VHS terminal demo covering `serve`, `endpoint create`, `trigger`, `events list`, `replay`, `tap`, and `mcp`.
 
 ### 2. Start the Gateway Locally & Register an Endpoint
 
@@ -142,7 +170,9 @@ Navigate to `http://127.0.0.1:8787/ui` (or `https://hooks.yourdomain.com/ui`):
 
 ## AI-Assisted Debugging via MCP (`hooksplit mcp`)
 
-Give Claude Code, Cursor, or Gemini CLI safe, read-only visibility into failed webhooks and closed-loop `localhost` replay verification:
+Give Claude Desktop, Claude Code, Cursor, or OpenAI Codex safe, read-only visibility into failed webhooks and closed-loop `localhost` replay verification.
+
+**Claude Desktop / Cursor (`mcpServers`):**
 
 ```json
 {
@@ -155,7 +185,15 @@ Give Claude Code, Cursor, or Gemini CLI safe, read-only visibility into failed w
 }
 ```
 
-Or connect to a remote production gateway using a scoped `mcp_local` token:
+**Codex CLI (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.hooksplit]
+command = "hooksplit"
+args = ["mcp", "--db", "./hooksplit.db"]
+```
+
+Or connect any MCP client to a remote production gateway using a scoped `mcp_local` token:
 
 ```json
 {

@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Artifacts & Create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package, test, and build distributions
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m pip install -e ".[dev,mcp]"
+          ruff check src tests benchmarks
+          mypy --strict src
+          pytest -q
+          python -m build
+          twine check dist/*
+
+      - name: Extract changelog notes for tag
+        id: notes
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          python - "$VER" <<'PY' > release_notes.md
+          import pathlib, re, sys
+
+          ver = sys.argv[1]
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          m = re.search(rf"^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+          if m:
+              print(m.group(1).strip())
+          else:
+              print(f"Release {ver}. See CHANGELOG.md for full details.")
+          PY
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* \
+              --title "HookSplit ${GITHUB_REF_NAME}" \
+              --notes-file release_notes.md
+          fi
