@@ -216,6 +216,12 @@ Or connect any MCP client to a remote production gateway using a scoped `mcp_loc
 4. `replay_event_to_localhost` — Hard-locked to `127.0.0.1` / `localhost` / `::1` (structurally blocks prompt-injection exfiltration to external hosts).
 5. `trigger_test_fixture` — Sends freshly signed test webhooks strictly to `localhost`.
 
+### Glama MCP Directory
+
+[![hossainbuilds/hooksplit MCP server](https://glama.ai/mcp/servers/hossainbuilds/hooksplit/badges/score.svg)](https://glama.ai/mcp/servers/hossainbuilds/hooksplit)
+
+Browse HookSplit's MCP tools and quality score on the [Glama listing](https://glama.ai/mcp/servers/hossainbuilds/hooksplit) or test interactively with [MCP Inspector](https://glama.ai/mcp/inspector).
+
 ---
 
 ## Production Docker Deployment
