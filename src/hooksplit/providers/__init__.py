@@ -27,6 +27,7 @@ from hooksplit.providers.fixtures import (
 )
 from hooksplit.providers.generic import GenericProviderAdapter
 from hooksplit.providers.github import GitHubProviderAdapter
+from hooksplit.providers.gitlab import GitLabProviderAdapter
 from hooksplit.providers.registry import get_provider_adapter, supported_provider_names
 from hooksplit.providers.shopify import ShopifyProviderAdapter
 from hooksplit.providers.slack import DEFAULT_SLACK_TOLERANCE_SECONDS, SlackProviderAdapter
@@ -44,6 +45,7 @@ __all__ = [
     "GeneratedFixture",
     "GenericProviderAdapter",
     "GitHubProviderAdapter",
+    "GitLabProviderAdapter",
     "HandshakeDecision",
     "HeaderMap",
     "ProviderAdapter",

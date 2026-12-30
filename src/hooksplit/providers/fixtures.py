@@ -37,6 +37,10 @@ AVAILABLE_FIXTURES: dict[ProviderName, tuple[str, ...]] = {
         "pull_request.opened",
         "ping",
     ),
+    "gitlab": (
+        "push",
+        "merge_request",
+    ),
     "telegram": (
         "message.text",
         "callback_query",
@@ -205,6 +209,15 @@ def _build_payload_and_meta(
             "ref": "refs/heads/main",
             "repository": {"full_name": "hossainbuilds/hooksplit", "private": False},
             "sender": {"login": "hooksplit-simulator"},
+        }
+    elif provider == "gitlab":
+        gl_event = "Merge Request Hook" if event_type == "merge_request" else "Push Hook"
+        extra_headers["X-Gitlab-Event"] = gl_event
+        extra_headers["X-Gitlab-Event-UUID"] = f"sim-{event_id}"
+        doc = {
+            "object_kind": event_type,
+            "ref": "refs/heads/main",
+            "project": {"path_with_namespace": "hossainbuilds/hooksplit"},
         }
     elif provider == "telegram":
         update_num = ts % 1_000_000_000
@@ -402,6 +415,9 @@ def build_signed_fixture(
     elif provider == "telegram":
         tok = f"{secret}_CORRUPTED" if malformed_sig else secret
         headers.append(("X-Telegram-Bot-Api-Secret-Token", tok))
+    elif provider == "gitlab":
+        tok = f"{secret}_CORRUPTED" if malformed_sig else secret
+        headers.append(("X-Gitlab-Token", tok))
     elif provider == "shopify":
         raw_digest = bytearray(hmac.new(sec_bytes, raw_body, hashlib.sha256).digest())
         if malformed_sig:
