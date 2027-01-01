@@ -92,7 +92,7 @@ async def test_healthz_readyz_and_rbac_prometheus_metrics(tmp_path: Path) -> Non
                 assert prom_resp.headers["content-type"] == PROMETHEUS_CONTENT_TYPE
                 prom_body = prom_resp.text
 
-                assert 'hooksplit_build_info{version="0.1.0"} 1' in prom_body
+                assert f'hooksplit_build_info{{version="{__version__}"}} 1' in prom_body
                 assert "hooksplit_sqlite_size_bytes " in prom_body
                 assert (
                     'hooksplit_endpoints_configured{provider="generic",'
