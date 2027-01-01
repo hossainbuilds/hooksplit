@@ -322,6 +322,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Exit automatically after forwarding N matching events.",
     )
 
+    providers = subparsers.add_parser("providers", help="Inspect built-in webhook providers.")
+    provider_commands = providers.add_subparsers(dest="providers_command", required=True)
+    provider_list = provider_commands.add_parser("list", help="List headers and fixture support.")
+    provider_list.add_argument("--json", action="store_true", help="Print machine-readable JSON.")
+
     # hooksplit trigger ...
     trig_parser = subparsers.add_parser(
         "trigger",
@@ -1007,6 +1012,44 @@ def _cmd_tap(args: argparse.Namespace, *, stdout: TextIO) -> int:
     return 0
 
 
+# Public header names only. Include paired timestamps and accepted generic aliases.
+_SIGNATURE_HEADERS = {
+    "discord": ("X-Signature-Ed25519", "X-Signature-Timestamp"),
+    "generic": (
+        "X-HookSplit-Signature",
+        "X-Webhook-Signature",
+        "X-Signature-256",
+        "X-Hub-Signature-256",
+    ),
+    "github": ("X-Hub-Signature-256",),
+    "shopify": ("X-Shopify-Hmac-Sha256",),
+    "slack": ("X-Slack-Signature", "X-Slack-Request-Timestamp"),
+    "stripe": ("Stripe-Signature",),
+    "telegram": ("X-Telegram-Bot-Api-Secret-Token",),
+    "whatsapp": ("X-Hub-Signature-256",),
+}
+
+
+def _cmd_providers_list(args: argparse.Namespace, *, stdout: TextIO) -> int:
+    rows: list[dict[str, Any]] = [
+        {
+            "provider": name,
+            "signature_headers": _SIGNATURE_HEADERS.get(name, ()),
+            "signed_fixtures": name in AVAILABLE_FIXTURES,
+        }
+        for name in supported_provider_names()
+    ]
+    if args.json:
+        stdout.write(json.dumps(rows, indent=2) + "\n")
+    else:
+        stdout.write(f"{'Provider':<12} {'Signed fixtures':<17} Signature headers\n")
+        for row in rows:
+            supported = "yes" if row["signed_fixtures"] else "no"
+            headers = ", ".join(row["signature_headers"]) or "-"
+            stdout.write(f"{row['provider']:<12} {supported:<17} {headers}\n")
+    return 0
+
+
 def _cmd_trigger(args: argparse.Namespace, *, stdout: TextIO) -> int:
     if args.list_fixtures:
         for prov in sorted(AVAILABLE_FIXTURES):
@@ -1136,6 +1179,8 @@ def main(
             return _cmd_replay(args, stdout=out_stream)
         if args.command == "tap":
             return _cmd_tap(args, stdout=out_stream)
+        if args.command == "providers":
+            return _cmd_providers_list(args, stdout=out_stream)
         if args.command == "trigger":
             return _cmd_trigger(args, stdout=out_stream)
         if args.command == "mcp":
