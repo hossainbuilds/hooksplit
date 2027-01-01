@@ -7,6 +7,7 @@ from hooksplit.providers.base import ProviderAdapter
 from hooksplit.providers.discord import DiscordProviderAdapter
 from hooksplit.providers.generic import GenericProviderAdapter
 from hooksplit.providers.github import GitHubProviderAdapter
+from hooksplit.providers.gitlab import GitLabProviderAdapter
 from hooksplit.providers.shopify import ShopifyProviderAdapter
 from hooksplit.providers.slack import SlackProviderAdapter
 from hooksplit.providers.stripe import StripeProviderAdapter
@@ -17,6 +18,7 @@ _REGISTRY: dict[str, ProviderAdapter] = {
     "discord": DiscordProviderAdapter(),
     "generic": GenericProviderAdapter(),
     "github": GitHubProviderAdapter(),
+    "gitlab": GitLabProviderAdapter(),
     "shopify": ShopifyProviderAdapter(),
     "slack": SlackProviderAdapter(),
     "stripe": StripeProviderAdapter(),

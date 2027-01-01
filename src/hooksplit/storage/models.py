@@ -9,6 +9,7 @@ ProviderName = Literal[
     "generic",
     "stripe",
     "github",
+    "gitlab",
     "whatsapp",
     "telegram",
     "discord",
@@ -48,7 +49,7 @@ AttemptOutcome = Literal[
 TokenRole = Literal["admin", "operator", "tap", "metrics", "mcp_local"]
 
 VALID_PROVIDERS: frozenset[str] = frozenset(
-    {"generic", "stripe", "github", "whatsapp", "telegram", "discord", "shopify", "slack"}
+    {"generic", "stripe", "github", "gitlab", "whatsapp", "telegram", "discord", "shopify", "slack"}
 )
 VALID_DELIVERY_MODES: frozenset[str] = frozenset(
     {"async_queue", "sync_passthrough", "discord_auto_defer"}

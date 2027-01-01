@@ -9,6 +9,7 @@ from hooksplit.engine import EndpointRateLimiter
 from hooksplit.providers import (
     GenericProviderAdapter,
     GitHubProviderAdapter,
+    GitLabProviderAdapter,
     HeaderMap,
     StripeProviderAdapter,
     TelegramProviderAdapter,
@@ -202,6 +203,65 @@ def test_telegram_secret_token_and_metadata() -> None:
     meta = adapter.extract_metadata(headers=HeaderMap([]), raw_body=body)
     assert meta.provider_event_id == "884412"
     assert meta.provider_event_type == "callback_query"
+
+
+def test_gitlab_secret_token_and_metadata() -> None:
+    adapter = GitLabProviderAdapter()
+    secrets = EndpointSecrets(signing_secret="gl_secret_token_42")
+    body = b'{"object_kind": "push", "ref": "refs/heads/main"}'
+
+    ok = adapter.verify(
+        headers=HeaderMap([("X-Gitlab-Token", "gl_secret_token_42")]),
+        raw_body=body,
+        secrets=secrets,
+        now_epoch=1_740_000_000,
+    )
+    assert ok.is_valid is True
+
+    bad = adapter.verify(
+        headers=HeaderMap([("X-Gitlab-Token", "wrong_tok")]),
+        raw_body=body,
+        secrets=secrets,
+        now_epoch=1_740_000_000,
+    )
+    assert bad.is_valid is False
+    assert bad.error_code == "secret_token_mismatch"
+
+    missing = adapter.verify(
+        headers=HeaderMap([]),
+        raw_body=body,
+        secrets=secrets,
+        now_epoch=1_740_000_000,
+    )
+    assert missing.is_valid is False
+    assert missing.error_code == "missing_secret_token_header"
+
+    duplicate = adapter.verify(
+        headers=HeaderMap(
+            [("X-Gitlab-Token", "gl_secret_token_42"), ("X-Gitlab-Token", "gl_secret_token_42")]
+        ),
+        raw_body=body,
+        secrets=secrets,
+        now_epoch=1_740_000_000,
+    )
+    assert duplicate.is_valid is False
+    assert duplicate.error_code == "ambiguous_duplicate_signature_header"
+
+    unconfigured = adapter.verify(
+        headers=HeaderMap([("X-Gitlab-Token", "gl_secret_token_42")]),
+        raw_body=body,
+        secrets=EndpointSecrets(),
+        now_epoch=1_740_000_000,
+    )
+    assert unconfigured.is_valid is False
+    assert unconfigured.error_code == "secret_not_configured"
+
+    meta = adapter.extract_metadata(
+        headers=HeaderMap([("X-Gitlab-Event", "Push Hook"), ("X-Gitlab-Event-UUID", "uuid-123")]),
+        raw_body=body,
+    )
+    assert meta.provider_event_id == "uuid-123"
+    assert meta.provider_event_type == "Push Hook"
 
 
 def test_generic_open_and_hmac_modes() -> None:
