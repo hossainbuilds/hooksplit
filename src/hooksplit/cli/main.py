@@ -1022,6 +1022,7 @@ _SIGNATURE_HEADERS = {
         "X-Hub-Signature-256",
     ),
     "github": ("X-Hub-Signature-256",),
+    "gitlab": ("X-Gitlab-Token",),
     "shopify": ("X-Shopify-Hmac-Sha256",),
     "slack": ("X-Slack-Signature", "X-Slack-Request-Timestamp"),
     "stripe": ("Stripe-Signature",),

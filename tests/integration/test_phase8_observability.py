@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from hooksplit import __version__
 from hooksplit.api import PROMETHEUS_CONTENT_TYPE
 from hooksplit.app import create_app
 from hooksplit.config import AppConfig
@@ -44,7 +45,7 @@ async def test_healthz_readyz_and_rbac_prometheus_metrics(tmp_path: Path) -> Non
 
                 rz = await client.get("/readyz")
                 assert rz.status_code == 200
-                assert rz.json() == {"status": "ready", "sqlite": "ok", "version": "0.1.0"}
+                assert rz.json() == {"status": "ready", "sqlite": "ok", "version": __version__}
 
                 # 2. Seed one endpoint + one delivered event
                 assert (

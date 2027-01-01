@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from hooksplit import __version__
 from hooksplit.cli.main import main as cli_main
 from hooksplit.crypto import PasswordHasher, SecretBox
 from hooksplit.exceptions import ConflictError, NotFoundError, StorageError
@@ -449,4 +450,4 @@ def test_discord_delivery_policy_and_same_ms_cursor_pagination(
         text=True,
         check=True,
     )
-    assert "hooksplit 0.1.0" in proc.stdout
+    assert f"hooksplit {__version__}" in proc.stdout
