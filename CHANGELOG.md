@@ -4,6 +4,17 @@ All notable changes to HookSplit are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2027-01-01
+
+### Added
+- **CLI Event Time Filters (#5 by @zakehowell):** Added `--since` and `--until` flags to `hooksplit events list` supporting UTC ISO-8601 timestamps and relative ages (e.g. `1h`, `7d`).
+- **GitLab Webhook Provider (#11 by @yashg18-bit):** Added first-party `gitlab` webhook verifier validating `X-Gitlab-Token` in constant time with secret redaction and signed fixture support.
+- **CLI Provider Discovery (#12 by @GudavalliAchyuth):** Added `hooksplit providers list` (table and `--json` output) showing registered webhook providers, signature headers, and signed fixture support.
+- **MCP Directory & Release Metadata:** Added `glama.json` manifest, `server.json` MCP Registry metadata, and automated release workflow.
+
+### Fixed
+- **Web Inspector Browser POSTs:** Updated `Referrer-Policy` to `same-origin` so Chromium-based browsers include `Referer` headers on authenticated dashboard `POST` requests.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

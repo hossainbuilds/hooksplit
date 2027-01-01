@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hooksplit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Self-hosted inbound webhook gateway: verify, persist, inspect, replay, and split live webhooks to production and localhost."
 readme = "README.md"
 license = "MIT"
