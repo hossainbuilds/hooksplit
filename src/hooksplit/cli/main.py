@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import getpass
 import json
 import os
 import re
+import shlex
 import sys
 import time
 from collections.abc import Sequence
@@ -43,6 +45,7 @@ from hooksplit.providers import (
     supported_provider_names,
 )
 from hooksplit.storage import (
+    DEFAULT_REDACTED_HEADERS,
     ApiTokenRepository,
     DeliveryMode,
     EndpointCreateInput,
@@ -245,6 +248,14 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Write exact unredacted raw payload bytes (UTF-8 decoded with replacement) to stdout.",
     )
     _add_target_and_db_args(ev_insp)
+
+    ev_export = ev_sub.add_parser(
+        "export", help="Print a local curl command containing the raw payload (may be sensitive)."
+    )
+    ev_export.add_argument("event_id", help="Event ID (evt_...).")
+    ev_export.add_argument("--format", choices=("curl",), default="curl")
+    ev_export.add_argument("--target", default="http://127.0.0.1:8000/webhook")
+    _add_target_and_db_args(ev_export)
 
     # hooksplit replay ...
     rep_parser = subparsers.add_parser(
@@ -786,6 +797,66 @@ def _parse_event_time(value: str | None, *, now: datetime) -> int | None:
     return (instant - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1)
 
 
+_HTTP_TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+_EXPORT_BLOCKED_HEADERS = DEFAULT_REDACTED_HEADERS | {
+    "connection",
+    "content-length",
+    "host",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "x-gitlab-token",
+}
+
+
+def _format_curl(
+    method: str, headers: Sequence[tuple[str, str]], raw_body: bytes, target: str
+) -> str:
+    """Build a shell command without executing it or forwarding sensitive headers."""
+    if not _HTTP_TOKEN.fullmatch(method):
+        raise HookSplitError("Invalid stored HTTP method")
+    blocked = _EXPORT_BLOCKED_HEADERS | {
+        token.strip().lower()
+        for name, value in headers
+        if name.strip().lower() == "connection"
+        for token in value.split(",")
+    }
+    args = ["curl", "--disable", "--globoff", "--noproxy", "*", "--request", method]
+    for name, value in headers:
+        clean = name.strip()
+        lower = clean.lower()
+        if (
+            lower in blocked
+            or lower.startswith("x-hooksplit-")
+            or value.strip() == "[REDACTED]"
+            or not _HTTP_TOKEN.fullmatch(clean)
+            or any((ord(char) < 32 and char != "\t") or ord(char) == 127 for char in value)
+        ):
+            continue
+        args.extend(("--header", f"{clean}: {value}" if value else f"{clean};"))
+    if raw_body:
+        # Feed the bytes on stdin so curl never treats payloads starting with @ as a filename.
+        # Base64 additionally handles NUL and invalid UTF-8 without lossy conversion.
+        try:
+            payload = raw_body.decode("utf-8")
+            if "\x00" in payload:
+                raise UnicodeError
+        except UnicodeError:
+            encoded = base64.b64encode(raw_body).decode("ascii")
+            prefix = f"printf '%s' {shlex.quote(encoded)} | base64 -d | "
+        else:
+            prefix = f"printf '%s' {shlex.quote(payload)} | "
+        args.extend(("--data-binary", "@-"))
+    else:
+        prefix = ""
+    args.extend(("--", validate_loopback_only_url(target)))
+    return prefix + shlex.join(args)
+
+
 def _cmd_events(args: argparse.Namespace, *, stdout: TextIO) -> int:
     sub = str(args.ev_command)
     if sub == "list":
@@ -794,8 +865,25 @@ def _cmd_events(args: argparse.Namespace, *, stdout: TextIO) -> int:
         until_ms = _parse_event_time(args.until, now=now)
         if since_ms is not None and until_ms is not None and since_ms > until_ms:
             raise HookSplitError("--since must not be later than --until")
+    if sub == "export":
+        validate_loopback_only_url(args.target)
     if args.server:
         headers = _remote_headers(args)
+        if sub == "export":
+            data = _remote_request(
+                "GET", args.server, f"/api/v1/events/{args.event_id}", headers=headers
+            )
+            url = f"{args.server.rstrip('/')}/api/v1/events/{args.event_id}/raw"
+            try:
+                response = httpx.get(url, headers=headers, timeout=10.0)
+            except httpx.HTTPError as exc:
+                raise HookSplitError(f"HTTP request failed: {exc}") from exc
+            if response.status_code >= 400:
+                raise HookSplitError(f"Server error ({response.status_code})")
+            pairs = [(str(name), str(value)) for name, value in data["headers"]]
+            command = _format_curl(str(data["http_method"]), pairs, response.content, args.target)
+            stdout.write(command + "\n")
+            return 0
         if sub == "list":
             params: dict[str, Any] = {"limit": args.limit}
             if args.endpoint:
@@ -861,6 +949,15 @@ def _cmd_events(args: argparse.Namespace, *, stdout: TextIO) -> int:
                     f"{ev.id}\t{slug_map.get(ev.endpoint_id, '')}\t{ev.status}\t"
                     f"attempts={ev.attempt_count}\t{ev.body_size_bytes}B\n"
                 )
+            return 0
+        if sub == "export":
+            event = ev_repo.get_by_id(args.event_id)
+            endpoint = ep_repo.get_by_id(event.endpoint_id)
+            extra = {name.strip().lower() for name in endpoint.redact_headers}
+            safe_headers = [(k, v) for k, v in event.headers if k.strip().lower() not in extra]
+            stdout.write(
+                _format_curl(event.http_method, safe_headers, event.raw_body, args.target) + "\n"
+            )
             return 0
         if sub == "inspect":
             event = ev_repo.get_by_id(args.event_id)
